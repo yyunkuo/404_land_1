@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Generative Circuit Art</title>
+
+<style>
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+svg {
+    width: 100%;
+    height: 100%;
+}
+
+.edge-main {
+    fill: none;
+    stroke: #000000;
+    stroke-width: 5;
+}
+
+.edge-secondary {
+    fill: none;
+    stroke: #666666;
+    stroke-width: 0.1;
+}
+
+.node-outer {
+    fill: #010101;
+    /* stroke: #ffffff; */
+    /* noStroke; */
+    stroke-width: 10;
+
+}
+
+.node-inner {
+    fill: #757575;
+}
+
+.glow {
+    /* filter: url(#outline); */
+    filter: drop-shadow(0 0 2px rgb(9, 203, 168));
+}
+
+.bevel {
+  width: 200px;
+  height: 100px;
+  background: #4a90e2;
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
+  );
+}
+
+#downloadBtn{
+    position:fixed;
+    top:20px;
+    left:20px;
+    z-index:1000;
+}
+</style>
+</head>
+<body>
+<button id="downloadBtn">
+    Download SVG
+</button>
+<svg id="art">
+    <defs>
+        <filter id="outline">
+            <feMorphology
+                operator="dilate"
+                radius="2"
+                in="SourceAlpha"
+                result="expanded"/>
+
+            <feGaussianBlur
+                in="expanded"
+                stdDeviation="1"
+                result="blur"/>
+
+            <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+        </filter>
+        <filter id="bevel" x="-50%" y="-50%" width="200%" height="200%">
+    <!-- create lighting -->
+    <feGaussianBlur in="SourceAlpha" stdDeviation="2" result="blur"/>
+
+    <feSpecularLighting
+        in="blur"
+        surfaceScale="5"
+        specularConstant="1"
+        specularExponent="20"
+        lighting-color="white"
+        result="specLight">
+
+        <fePointLight x="-100" y="-100" z="200"/>
+    </feSpecularLighting>
+
+    <feComposite
+        in="specLight"
+        in2="SourceAlpha"
+        operator="in"
+        result="specOut"/>
+
+    <feMerge>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="specOut"/>
+    </feMerge>
+</filter>
+
+<filter id="brokenTv">
+
+    <feTurbulence
+        id="tvNoise"
+        type="fractalNoise"
+        baseFrequency="0.01 0.15"
+        numOctaves="3"
+        seed="15"
+        result="noise"/>
+
+    <feDisplacementMap
+        in="SourceGraphic"
+        in2="noise"
+        scale="20"
+        xChannelSelector="R"
+        yChannelSelector="G"/>
+
+</filter>
+
+
+    </defs>
+</svg>
+
+<script>
+const svg = document.getElementById("art");
+
+const nodes = [];
+const edges = [];
+const mouse = { x: -9999, y: -9999 };
+
+const tvNoise = document.getElementById("tvNoise");
+const noise = document.getElementById("tvNoise");
+const disp = document.querySelector("feDisplacementMap");
+
+let t = 0;
+
+function animateFilter() {
+    t += 0.02;
+
+    noise.setAttribute(
+        "baseFrequency",
+        `${0.01 + Math.sin(t)*0.003} ${
+            0.15 + Math.cos(t*1.5)*0.05
+        }`
+    );
+
+    disp.setAttribute(
+        "scale",
+        150 + Math.sin(t*2) * 100
+    );
+
+    requestAnimationFrame(animateFilter);
+}
+
+animateFilter();
+
+setInterval(() => {
+    tvNoise.setAttribute("seed", Math.random() * 100);
+}, 0);
+
+function drawNode(node) {
+    const outer = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    outer.setAttribute("r", node.r);
+    outer.setAttribute("class", "node-outer glow");
+    svg.appendChild(outer);
+
+    const inner = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    inner.setAttribute("r", node.r * 0.45);
+    inner.setAttribute("class", "node-inner");
+    svg.appendChild(inner);
+
+    node.outer = outer;
+    node.inner = inner;
+}
+
+function createEdge(a, b) {
+    const group = [];
+
+    [-8, -4, 0, 4, 8].forEach(offset => {
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("class", offset === 0 ? "edge-main glow" : "edge-secondary glow");
+        svg.appendChild(path);
+        group.push({ path, offset });
+    });
+
+    edges.push({ a, b, group });
+}
+
+function updateEdge(edge) {
+    const a = edge.a;
+    const b = edge.b;
+
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+
+    const nx = -dy / len;
+    const ny = dx / len;
+
+    const curve = len * 0.35;
+    const cx = (a.x + b.x) * 0.5 + nx * curve;
+    const cy = (a.y + b.y) * 0.5 + ny * curve;
+
+    edge.group.forEach(({ path, offset }) => {
+        path.setAttribute("d", `
+            M ${a.x + nx * offset} ${a.y + ny * offset}
+            Q ${cx + nx * offset} ${cy + ny * offset}
+              ${b.x + nx * offset} ${b.y + ny * offset}
+        `);
+    });
+}
+
+function updateNode(node) {
+    node.outer.setAttribute("cx", node.x);
+    node.outer.setAttribute("cy", node.y);
+    node.inner.setAttribute("cx", node.x);
+    node.inner.setAttribute("cy", node.y);
+}
+
+const root = {
+    baseX: innerWidth * 0.5,
+    baseY: innerHeight * 0.5,
+    x: innerWidth * 0.5,
+    y: innerHeight * 0.5
+};
+
+nodes.push(root);
+
+for (let i = 0; i < 10; i++) {
+    const parent = nodes[Math.floor(Math.random() * nodes.length)];
+
+    const angle = Math.random() * Math.PI * 2;
+    const distance = 20 + Math.random() * 80;
+
+    const child = {
+        baseX: parent.baseX + Math.cos(angle) * distance,
+        baseY: parent.baseY + Math.sin(angle) * distance,
+        x: parent.baseX + Math.cos(angle) * distance,
+        y: parent.baseY + Math.sin(angle) * distance
+    };
+
+    nodes.push(child);
+    createEdge(parent, child);
+}
+
+nodes.forEach(node => {
+    node.r = Math.random() < 0.15
+        ? 10 + Math.random() * 15
+        : 3 + Math.random() * 5;
+
+    drawNode(node);
+});
+
+
+
+function animate() {
+    nodes.forEach(node => {
+        const dx = node.baseX - mouse.x;
+        const dy = node.baseY - mouse.y;
+        const dist = Math.hypot(dx, dy);
+
+        const radius = 40;
+        const strength = Math.max(0, 1 - dist / radius);
+
+        const push = strength * 450;
+        const angle = Math.atan2(dy, dx);
+
+        node.x += (node.baseX + Math.cos(angle) * push - node.x) * 0.12;
+        node.y += (node.baseY + Math.sin(angle) * push - node.y) * 0.12;
+
+        updateNode(node);
+    });
+
+    edges.forEach(updateEdge);
+    requestAnimationFrame(animate);
+}
+
+window.addEventListener("mousemove", e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+});
+
+window.addEventListener("mouseleave", () => {
+    mouse.x = -9999;
+    mouse.y = -9999;
+});
+
+animate();
+
+</script>
+
+</body>
+</html>

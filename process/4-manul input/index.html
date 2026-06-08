@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Manual Node Sketch</title>
+<style>
+html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ececec;
+    font-family: monospace;
+}
+
+#ui {
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    background: white;
+    padding: 12px;
+    border: 1px solid #aaa;
+    z-index: 10;
+}
+
+button {
+    margin: 4px;
+}
+
+canvas {
+    display: block;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+    <button onclick="exportNodes()">Export manualNodes</button>
+    <button onclick="clearNodes()">Clear</button>
+    <div>Click: add node</div>
+    <div>Drag: move node</div>
+    <div>[ / ] : change selected radius</div>
+    <div>Backspace/Delete: remove selected</div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let nodes = [];
+let selectedNode = null;
+let dragging = false;
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    draw();
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+function getMouse(e) {
+    return {
+        x: e.clientX,
+        y: e.clientY
+    };
+}
+
+function findNode(x, y) {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+        const n = nodes[i];
+        const d = Math.hypot(x - n.x, y - n.y);
+
+        if (d < n.r + 8) {
+            return n;
+        }
+    }
+
+    return null;
+}
+
+canvas.addEventListener("mousedown", e => {
+    const m = getMouse(e);
+    const hit = findNode(m.x, m.y);
+
+    if (hit) {
+        selectedNode = hit;
+        dragging = true;
+    } else {
+        const node = {
+            x: Math.round(m.x),
+            y: Math.round(m.y),
+            r: 8
+        };
+
+        nodes.push(node);
+        selectedNode = node;
+        dragging = true;
+    }
+
+    draw();
+});
+
+canvas.addEventListener("mousemove", e => {
+    if (!dragging || !selectedNode) return;
+
+    const m = getMouse(e);
+
+    selectedNode.x = Math.round(m.x);
+    selectedNode.y = Math.round(m.y);
+
+    draw();
+});
+
+window.addEventListener("mouseup", () => {
+    dragging = false;
+});
+
+window.addEventListener("keydown", e => {
+    if (!selectedNode) return;
+
+    if (e.key === "[") {
+        selectedNode.r = Math.max(2, selectedNode.r - 1);
+    }
+
+    if (e.key === "]") {
+        selectedNode.r += 1;
+    }
+
+    if (e.key === "Backspace" || e.key === "Delete") {
+        nodes = nodes.filter(n => n !== selectedNode);
+        selectedNode = null;
+    }
+
+    draw();
+});
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = "#aaa";
+    ctx.lineWidth = 1;
+
+    for (let i = 1; i < nodes.length; i++) {
+        ctx.beginPath();
+        ctx.moveTo(nodes[i - 1].x, nodes[i - 1].y);
+        ctx.lineTo(nodes[i].x, nodes[i].y);
+        ctx.stroke();
+    }
+
+    nodes.forEach((n, i) => {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fillStyle = n === selectedNode ? "#09cba8" : "#111";
+        ctx.fill();
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "12px monospace";
+        ctx.fillText(i, n.x + n.r + 4, n.y - n.r - 4);
+    });
+}
+
+function exportNodes() {
+    const output =
+`const manualNodes = [
+${nodes.map(n => `    { x: ${n.x}, y: ${n.y}, r: ${n.r} }`).join(",\n")}
+];`;
+
+    navigator.clipboard.writeText(output);
+    alert("manualNodes copied to clipboard!");
+    console.log(output);
+}
+
+function clearNodes() {
+    nodes = [];
+    selectedNode = null;
+    draw();
+}
+</script>
+
+</body>
+</html>

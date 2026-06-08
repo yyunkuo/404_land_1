@@ -1,0 +1,88 @@
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: radial-gradient(circle at center, #061a2b, #02070d);
+  font-family: Arial, sans-serif;
+}
+
+/* container just helps hover activation */
+.container {
+  width: 320px;
+}
+
+/* SUBMARINE PANEL */
+.panel {
+  padding: 20px;
+  border-radius: 12px;
+
+  background: rgba(10, 30, 50, 0.7);
+  border: 1px solid rgba(0, 200, 255, 0.25);
+
+  opacity: 0.15;
+  transform: scale(0.98);
+  filter: blur(2px);
+
+  transition: all 0.5s ease;
+
+  color: #aee9ff;
+}
+
+/* hover activates full interface */
+.container:hover .panel {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+
+  box-shadow:
+    0 0 20px rgba(0, 200, 255, 0.4),
+    inset 0 0 15px rgba(0, 200, 255, 0.2);
+}
+
+/* title */
+.panel h2 {
+  text-align: center;
+  font-size: 16px;
+  margin-bottom: 15px;
+  letter-spacing: 2px;
+}
+
+/* rows */
+.row {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+.value {
+  color: #00e5ff;
+}
+
+/* buttons */
+.buttons {
+  margin-top: 15px;
+  display: flex;
+  justify-content: space-between;
+}
+
+button {
+  flex: 1;
+  margin: 0 4px;
+  padding: 6px;
+  font-size: 12px;
+
+  background: rgba(0, 80, 120, 0.6);
+  border: 1px solid rgba(0, 200, 255, 0.3);
+  color: #aee9ff;
+
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover {
+  background: rgba(0, 160, 200, 0.8);
+  box-shadow: 0 0 10px rgba(0, 200, 255, 0.5);
+}
